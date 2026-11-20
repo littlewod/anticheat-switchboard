@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anticheat-switchboard"
+version = "0.1.0"
+description = "A conservative Windows desktop switchboard for anti-cheat services and drivers"
+requires-python = ">=3.11"
+license = "MIT"
+
+[project.gui-scripts]
+anticheat-switchboard = "switchboard.app:main"
+
+[tool.setuptools.packages.find]
+include = ["switchboard*"]
