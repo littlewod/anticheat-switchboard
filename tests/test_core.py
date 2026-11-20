@@ -3,7 +3,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from switchboard.catalog import binary_path, candidate
-from switchboard.core import Engine, MemoryJournal, rejection
+from switchboard.core import Engine, MemoryJournal, rejection, stop_rejection
 from switchboard.demo import DemoBackend
 
 
@@ -45,7 +45,7 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(rejection(self.backend.items[-1]))
 
     def test_local_enrollment_is_bound_to_file(self):
-        item = replace(self.backend.items[2], signature='Valid', publisher='Verified vendor')
+        item = replace(self.backend.items[2], name='PAC', path=r'C:\PAC.sys', service_type=1, signature='Valid', publisher='Verified vendor')
         self.assertTrue(rejection(item))
         trusted = [list(item.identity())]
         self.assertEqual(rejection(item, trusted), '')

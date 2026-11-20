@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import threading
 import uuid
 
-from .catalog import PROVIDERS, candidate
+from .catalog import candidate, reviewed_message_transfer
 
 
 @dataclass
@@ -25,6 +25,7 @@ class Component:
     error_control: int = 1
     service_type: int = 16
     note: str = ""
+    controls_accepted: int = 0
 
     def identity(self):
         return (self.name.casefold(), self.path.casefold(), self.command, self.digest,
@@ -41,7 +42,7 @@ def rejection(item: Component, trusted=()) -> str:
         return "未纳入反作弊目录"
     if item.kind == "process":
         return "独立进程只读；请从平台菜单退出。服务进程通过服务开关管理。"
-    if provider.discovery_only and list(item.identity()) not in trusted:
+    if provider.discovery_only and not reviewed_message_transfer(item) and list(item.identity()) not in trusted:
         return "请先核对文件签名，并用“登记本机组件”绑定当前文件身份"
     if item.name.casefold() not in {n.casefold() for n in provider.names}:
         return "服务名未通过精确匹配"
@@ -54,10 +55,21 @@ def rejection(item: Component, trusted=()) -> str:
         return "签名发布者不在目录；核对官方文件后可登记本机组件"
     if item.start not in (2, 3, 4) or item.error_control >= 2:
         return "引导、系统启动或关键组件受保护，只允许查看"
-    if item.service_type not in (1, 16):
+    if item.service_type not in (1, 16) and not reviewed_message_transfer(item):
         return "共享进程、文件系统或其他类型组件受保护"
     if item.state not in ("Running", "Stopped"):
         return "组件状态未稳定或不可读，请刷新后重试"
+    return ""
+
+
+def stop_rejection(item: Component) -> str:
+    """Used after identity/policy checks, in both UI and engine."""
+    if item.kind != "driver":
+        return ""
+    if not reviewed_message_transfer(item):
+        return "此驱动请使用“停用至恢复”，然后重启核验"
+    if item.state == "Running" and not item.controls_accepted & 1:
+        return "驱动当前不接受正常停止请求；可停用启动后重启核验"
     return ""
 
 
@@ -87,8 +99,8 @@ class Engine:
                 reason = rejection(item, self.journal.trusted())
                 if reason:
                     raise RuntimeError(reason)
-                if action == "stop" and item.kind == "driver":
-                    raise RuntimeError("驱动请使用“停用至恢复”，然后重启核验")
+                if action == "stop" and stop_rejection(item):
+                    raise RuntimeError(stop_rejection(item))
                 if action != "restore":
                     blockers = self.backend.blockers(item.provider)
                     if blockers:
@@ -114,10 +126,15 @@ class Engine:
                     if action == "restore":
                         original = Component(**record["before"])
                         service.configure(original.start, original.delayed)
-                        if item.kind == "driver":
+                        if item.kind == "driver" and not reviewed_message_transfer(item):
                             message = "原启动设置已恢复；驱动请重启后核验"
                         elif original.state == "Running":
-                            service.start()
+                            try:
+                                service.start()
+                            except Exception as exc:
+                                if reviewed_message_transfer(item):
+                                    raise RuntimeError(f"原启动设置已恢复，但驱动未确认运行：{exc}。请重启并刷新核验。") from exc
+                                raise
                             message = "原启动设置与运行状态已恢复"
                         elif item.state != "Stopped":
                             service.stop()
@@ -128,12 +145,15 @@ class Engine:
                     else:
                         if action == "disable":
                             service.configure(4, False)
-                        if item.kind == "driver" and item.state == "Running":
-                            if action == "stop":
-                                raise RuntimeError("本工具不热卸载驱动；请选择“停用至恢复”，然后重启")
+                        if item.kind == "driver" and item.state == "Running" and stop_rejection(item):
                             message = "已禁用启动，但驱动仍可能驻留；请重启并刷新核验"
                         else:
-                            service.stop()
+                            try:
+                                service.stop()
+                            except Exception as exc:
+                                if action == "disable":
+                                    raise RuntimeError(f"启动已禁用，但正常停止未确认成功：{exc}。请刷新核验；驱动仍运行时需重启，或恢复原设置。") from exc
+                                raise
                             message = "已停止" if action == "stop" else "已停止并禁用启动"
                         record["status"] = "applied"
                     record["result"] = message

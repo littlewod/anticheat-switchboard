@@ -44,6 +44,20 @@ app.filter_provider('all')
 app.tree.selection_set('1')
 app.selection()
 assert str(app.action_buttons[0]['state']) == 'disabled'
+app.filter_provider('perfect')
+app.tree.selection_set('2')
+app.selection()
+assert str(app.action_buttons[0]['state']) == 'normal'
+with patch('switchboard.app.messagebox.askokcancel', return_value=True), patch('switchboard.app.messagebox.showinfo'):
+    app.operate('disable')
+    settle()
+    assert (app.backend.items[2].start, app.backend.items[2].state) == (4, 'Stopped')
+    app.operate('restore')
+    settle()
+    assert (app.backend.items[2].start, app.backend.items[2].state) == (2, 'Running')
+app.filter_provider('all')
+app.tree.selection_set('2')
+app.selection()
 if '--screenshot' in sys.argv:
     from PIL import ImageGrab
     root.update()

@@ -27,6 +27,25 @@ class WindowsReadTests(unittest.TestCase):
             self.assertEqual(attest(['']), {})
             run.assert_not_called()
 
+    def test_driver_restore_does_not_set_delayed_auto_start(self):
+        from switchboard.windows import ServiceSession
+        with patch('switchboard.windows.change_config', return_value=True), patch('switchboard.windows.change_config2') as delayed, patch('switchboard.windows.config_of', return_value={'service_type': 2, 'start': 2}):
+            ServiceSession(123).configure(2, False)
+            delayed.assert_not_called()
+
+    def test_service_restore_preserves_delayed_auto_start(self):
+        from switchboard.windows import ServiceSession
+        with patch('switchboard.windows.change_config', return_value=True), patch('switchboard.windows.change_config2', return_value=True) as delayed, patch('switchboard.windows.config_of', return_value={'service_type': 16, 'start': 2}):
+            ServiceSession(123).configure(2, True)
+            delayed.assert_called_once()
+
+    def test_recheck_stop_controls_before_sending_request(self):
+        from switchboard.windows import ServiceSession
+        with patch('switchboard.windows.read_status', return_value=('Running', 0)), patch('switchboard.windows.control_service') as stop:
+            with self.assertRaises(RuntimeError):
+                ServiceSession(123).stop()
+            stop.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

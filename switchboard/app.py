@@ -11,7 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from .catalog import PROVIDERS
-from .core import Engine, MemoryJournal, START_LABELS, STATE_LABELS, rejection
+from .core import Engine, MemoryJournal, START_LABELS, STATE_LABELS, rejection, stop_rejection
 
 BG, PANEL, LINE = "#101722", "#182230", "#2a394b"
 TEXT, MUTED, ACCENT = "#edf3fa", "#a6b7cc", "#6ee7c1"
@@ -86,7 +86,7 @@ class App:
         self.admin_button.pack(side="right")
         if self.demo or self.backend.is_admin():
             self.admin_button.config(state="disabled")
-        self.label(main, "先退出游戏和平台，再管理反作弊。驱动变更后，请重启并核验。", 10, MUTED).pack(anchor="w", pady=(8, 20))
+        self.label(main, "先退出游戏和平台，再切换反作弊。请以实际状态及逐项结果为准。", 10, MUTED).pack(anchor="w", pady=(8, 20))
         cards = tk.Frame(main, bg=BG)
         cards.pack(fill="x")
         self.metrics = []
@@ -185,7 +185,7 @@ class App:
         items = self.selected()
         enabled = bool(items) and not self.busy and self.backend.is_admin() and all(not rejection(i, self.trusted) for i in items)
         for index, button in enumerate(self.action_buttons):
-            allowed = enabled and (index != 0 or all(i.kind == "service" for i in items))
+            allowed = enabled and (index != 0 or all(not stop_rejection(i) for i in items))
             button.config(state="normal" if allowed else "disabled")
         enrollable = len(items) == 1 and items[0].kind != "process" and items[0].signature == "Valid" and bool(items[0].digest) and bool(rejection(items[0], self.trusted))
         self.enroll_button.config(state="normal" if enrollable and not self.busy and self.backend.is_admin() else "disabled")
@@ -193,7 +193,7 @@ class App:
             i = items[0]
             self.details(f"已选择 {len(items)} 项  ·  {i.name}" + (f"  ·  PID {i.pid}" if i.pid else "") +
                          f"\n文件：{i.path or '不可读 / 路径有歧义'}\n签名：{i.signature}  ·  {i.publisher or '未知发布者'}\n" +
-                         (rejection(i, self.trusted) or "身份已核验；请在游戏与平台完全退出后操作。"))
+                         (rejection(i, self.trusted) or (stop_rejection(i) or "身份已核验；支持正常停止及原状态恢复。")))
         else:
             self.details("请选择组件查看详情。搜索框支持组件名称和路径；Ctrl / Shift 可多选。")
 
@@ -252,7 +252,7 @@ class App:
         names = [i.name for i in self.selected()]
         if not names or self.busy:
             return
-        descriptions = {"stop": "仅停止当前服务；平台可能再次启动它。", "disable": "停止服务并禁用启动。运行中的驱动保留至重启；恢复前游戏可能无法启动。", "restore": "恢复本工具保存的原设置；需要的服务会重新启动。驱动请重启核验。"}
+        descriptions = {"stop": "请求正常停止所选服务或已核验的 MessageTransfer；启动设置不变，平台可能再次启动它。", "disable": "禁用启动并尝试正常停止服务及已核验的 MessageTransfer。其他运行中驱动需重启。恢复前游戏可能无法启动。", "restore": "恢复本工具保存的原设置与服务运行状态；MessageTransfer 尝试恢复原运行状态，其他驱动需重启核验。"}
         if not messagebox.askokcancel("确认切换", descriptions[action] + "\n\n" + "\n".join(names) + "\n\n请确认已保存工作并退出所有游戏及游戏平台。", parent=self.root):
             return
 

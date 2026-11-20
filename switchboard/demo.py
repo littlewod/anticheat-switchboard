@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import replace
 from .core import Component
+from .catalog import PERFECT_MESSAGE_TRANSFER_PUBLISHER
 
 
 class DemoBackend:
@@ -11,8 +12,8 @@ class DemoBackend:
                       "Tencent Technology (Shenzhen) Company Limited", "Valid", "DEMO", pid=4200),
             Component("ACE-BASE", "ACE Base Driver", "ace", "driver", r"C:\Windows\System32\drivers\ACE-BASE.sys", r"\SystemRoot\System32\drivers\ACE-BASE.sys", "Running", 3,
                       "Tencent Technology (Shenzhen) Company Limited", "Valid", "DEMO", service_type=1),
-            Component("MessageTransfer", "MessageTransfer", "perfect", "driver", r"C:\Windows\System32\drivers\MessageTransfer.sys", r"\SystemRoot\System32\drivers\MessageTransfer.sys", "Running", 3,
-                      "示例：待实机核验", "Unknown", "DEMO", service_type=1),
+            Component("MessageTransfer", "MessageTransfer", "perfect", "driver", r"C:\Windows\System32\drivers\MessageTransfer.sys", r"\SystemRoot\System32\drivers\MessageTransfer.sys", "Running", 2,
+                      PERFECT_MESSAGE_TRANSFER_PUBLISHER, "Valid", "DEMO", service_type=2, controls_accepted=1),
             Component("EasyAntiCheat_EOS", "Easy Anti-Cheat (Epic Online Services)", "eac", "service", r"C:\Program Files\EasyAntiCheat_EOS\EasyAntiCheat_EOS.exe", '"C:\\Program Files\\EasyAntiCheat_EOS\\EasyAntiCheat_EOS.exe"', "Stopped", 3,
                       "EasyAntiCheat Oy", "Valid", "DEMO"),
             Component("vgk", "Vanguard kernel driver", "vanguard", "driver", r"C:\Program Files\Riot Vanguard\vgk.sys", '"C:\\Program Files\\Riot Vanguard\\vgk.sys"', "Running", 0,

@@ -76,9 +76,14 @@ def config_of(service):
 
 
 def state_of(service):
+    return read_status(service)[0]
+
+
+def read_status(service):
     status = Status()
     check(query_status(service, C.byref(status)))
-    return {1: "Stopped", 2: "StartPending", 3: "StopPending", 4: "Running", 7: "Paused"}.get(status.state, "Unknown")
+    state = {1: "Stopped", 2: "StartPending", 3: "StopPending", 4: "Running", 7: "Paused"}.get(status.state, "Unknown")
+    return state, status.controls
 
 
 def powershell(script, payload=None, timeout=60):
@@ -166,7 +171,7 @@ class WindowsBackend:
     def inspect(self, name, verify=True):
         with handle(name) as service:
             values = config_of(service)
-            state = state_of(service)
+            state, controls = read_status(service)
         path = binary_path(values["command"], os.environ["SystemRoot"])
         provider = candidate(name, path)
         if provider is None:
@@ -178,7 +183,7 @@ class WindowsBackend:
             except FileNotFoundError:
                 pass
         item = Component(name=name, provider=provider.key, kind="driver" if values["service_type"] & 3 else "service",
-                         path=path, state=state, delayed=delayed, **values)
+                         path=path, state=state, delayed=delayed, controls_accepted=controls, **values)
         if verify:
             self.add_signature(item, attest([path]))
         return item
@@ -247,7 +252,8 @@ class ServiceSession:
 
     def configure(self, start, delayed):
         check(change_config(self.service, 0xFFFFFFFF, start, 0xFFFFFFFF, None, None, None, None, None, None, None))
-        if start == 2:
+        # SERVICE_CONFIG_DELAYED_AUTO_START_INFO applies to Win32 services, not drivers.
+        if start == 2 and config_of(self.service)["service_type"] == 16:
             flag = W.BOOL(delayed)
             check(change_config2(self.service, 3, C.byref(flag)))
         if config_of(self.service)["start"] != start:
@@ -262,8 +268,11 @@ class ServiceSession:
         raise TimeoutError("等待超时；请刷新核验，不代表操作已成功")
 
     def stop(self):
-        if state_of(self.service) == "Stopped":
+        state, controls = read_status(self.service)
+        if state == "Stopped":
             return
+        if state != "Running" or not controls & 1:
+            raise RuntimeError("组件当前不接受正常停止请求，请刷新核验")
         status = Status()
         check(control_service(self.service, 1, C.byref(status)))
         self.wait_for("Stopped")

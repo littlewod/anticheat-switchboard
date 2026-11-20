@@ -2,7 +2,7 @@
 
 集中查看和切换 Windows 反作弊服务与驱动。为需要在游戏与 VirtualBox / VMware 等工作环境之间切换的用户设计。
 
-**v0.1.0 预发布版 · Windows 10 / 11 x64 · 中文桌面界面 · MIT**
+**v0.1.1 预发布版 · Windows 10 / 11 x64 · 中文桌面界面 · MIT**
 
 [下载 Windows 便携版](https://github.com/littlewod/anticheat-switchboard/releases) · [自动构建](https://github.com/littlewod/anticheat-switchboard/actions)
 
@@ -13,10 +13,12 @@
 下载 Release 中的 `AntiCheatSwitchboard-windows-x64.zip`，解压后打开 `AntiCheatSwitchboard.exe`。无需安装 Python。首次以普通权限只读扫描；需要切换时点击 **管理员模式**。程序尚未购买代码签名证书，Windows 可能提示发布者未知；请核对来源及 SHA256。
 
 1. 退出游戏及游戏平台，在列表中选择组件。支持厂商筛选、名称搜索、类型筛选及 Ctrl / Shift 多选。
-2. **临时停止**：停止选中的普通服务，启动设置不变，平台可能重新启动它。
-3. **停用至恢复**：保存原设置，禁止服务/驱动下次启动；普通服务同时尝试停止。已加载驱动不进行热卸载，需自行重启。
+2. **临时停止**：请求正常停止普通服务或已核验的完美平台 `MessageTransfer`，启动设置不变，平台可能重新启动它。
+3. **停用至恢复**：保存原设置，禁止服务/驱动下次启动；普通服务与已核验且接受停止请求的 `MessageTransfer` 同时尝试正常停止。其他已加载驱动需自行重启。
 4. 重启后点击 **刷新**，同时检查“当前状态”和“启动设置”。`已禁用 + 运行中` 不是已关闭。
-5. 游戏前选择 **恢复原设置**，或在“操作记录”中恢复全部。服务恢复原运行状态；驱动只恢复原启动设置，需重启并由平台加载。
+5. 游戏前选择 **恢复原设置**，或在“操作记录”中恢复全部。普通服务和已核验的 `MessageTransfer` 尝试恢复原运行状态；其他驱动只恢复原启动设置，需重启并由平台加载。恢复加载失败时会明确提示重启。
+
+**完美平台用法：** 退出完美平台和 CS2 → 点击“管理员模式” → 左侧选择“完美竞技平台 · PAC” → 选中 `MessageTransfer` → “临时停止”或“停用至恢复”。当名称、文件名、驱动类型及有效签名发布者符合内置规则时，无需手动登记。显示“已停止”才代表正常停止已确认；如果仍运行或操作失败，请按结果提示处理。参见 [完美平台适配说明](docs/PERFECT_PLATFORM.md)。
 
 独立反作弊进程显示名称、PID、路径及签名；服务进程随服务启停。对于不受服务控制的进程，请使用平台自己的退出菜单。本工具不强制终止受保护进程，不直接运行扫描到的程序。
 
@@ -25,15 +27,15 @@
 | 厂商 | 本版识别候选 | 开关条件 |
 | --- | --- | --- |
 | 腾讯 ACE | AntiCheatExpert Service / Protection、ACE-BASE / ADVT / GAME | 精确名称、文件名、有效厂商签名；普通启动类型 |
-| 完美平台 PAC | MessageTransfer、PWAService、PerfectWorldAntiCheat、PAC | **本机登记**：核对有效签名、来源及路径后绑定文件 SHA256；未登记只读 |
+| 完美平台 PAC | MessageTransfer、PWAService、PerfectWorldAntiCheat、PAC；perfectworld / pwautil / WmgpOptimizer 进程 | MessageTransfer 使用精确身份规则并支持标准启停；其他候选需本机登记且仍受类型限制；独立进程只读 |
 | Easy Anti-Cheat | EasyAntiCheat、EasyAntiCheat_EOS | 同上，需通过内置厂商身份核验 |
 | BattlEye | BEService、BEDaisy | 同上 |
 | Riot Vanguard | vgc、vgk | 同上；引导/系统启动的 vgk 仅供查看 |
 | FACEIT | FACEIT、FACEITService | 同上；引导/系统启动组件仅供查看 |
 
-表中是候选识别目录，不是全部版本的兼容承诺。尚未在装有各厂商完整反作弊的测试机上逐一做启停验证。完美平台不公开稳定的服务/签名接口，因此采用本机登记；不要仅凭 `MessageTransfer` 等名称登记。签名有效只说明文件来源及完整性，不证明用途，必须核对官方安装包或平台文件属性。文件升级后身份绑定失效，需要重新登记。
+表中是候选识别目录，不是全部版本的兼容承诺。尚未在装有各厂商完整反作弊的测试机上逐一做启停验证。`MessageTransfer` 的内置规则来自参考项目线索和本机只读身份核验；发布者变化或不符合规则的文件系统驱动仍只读。对于允许本机登记的其他候选，不要仅凭名称登记；应核对官方安装包或平台文件属性。用户登记的文件升级后绑定失效，需要重新登记。
 
-未知名称、无法读取、签名无效、共享进程、文件系统驱动、引导/系统启动或关键组件一律不操作。Microsoft 代签或新证书名称可能导致合法组件只读：在自行核对官方文件来源后，可通过“登记本机组件”绑定此特定文件；有效签名、精确名称、文件名及非关键配置检查始终保留。新版本服务名不在目录时不会自动发现。
+未知名称、无法读取、签名无效、共享进程、引导/系统启动或关键组件一律不操作。文件系统驱动仅对精确核验通过的 `MessageTransfer` 开放，其余仍只读。Microsoft 代签或新证书名称可能导致普通服务/内核驱动只读：在自行核对官方文件来源后，可通过“登记本机组件”绑定此特定文件；有效签名、精确名称、文件名及非关键配置检查始终保留。本机登记不能放开其他文件系统驱动。新版本服务名不在目录时不会自动发现。
 
 反作弊与虚拟化的冲突取决于具体版本、驱动和系统配置；此工具不诊断或保证解决所有冲突。停用反作弊期间，相应游戏可能无法运行。不会修改 Hyper-V、VBS、Secure Boot、驱动签名策略或虚拟机配置。
 
@@ -43,7 +45,7 @@
 - 每次变更前，将原始启动方式、延迟自动启动、运行状态及文件身份写入并刷新到 `HKLM\SOFTWARE\AntiCheatSwitchboard`。记录继承管理员写入权限，与安装目录分离。
 - 日志在失败时保留，不覆盖尚未恢复的快照。批量操作逐项执行，不具有全批原子性；部分成功时应按逐项结果恢复。
 - 服务停用后文件更新、服务卸载或身份发生变化，自动恢复会拒绝继续。使用游戏平台官方修复功能，切勿手动套用旧记录到新组件。
-- 驱动恢复记录中的“restored”表示原启动配置已恢复，不代表驱动已经加载。请重启再核验实际状态。
+- 对 MessageTransfer 以外的驱动，“restored”表示原启动配置已恢复，不代表驱动已经加载。对 MessageTransfer 会等待原运行状态恢复；失败则保留未恢复记录并报告原因。
 - 已知游戏进程会阻止关闭操作，但游戏列表不是穷尽检测；操作确认时仍需主动退出所有游戏及平台。
 - 工具本身无遥测、无联网更新；Windows 数字签名验证可能按系统策略访问证书服务。诊断导出主动省略完整路径、主机名、用户名、哈希及命令行。恢复记录保留完整本机路径，不应公开提交。
 
@@ -75,6 +77,7 @@ python -m pip install -r requirements-build.txt
 
 ## 参考资料
 
+- [lsxll666/AntiCheatToggle](https://github.com/lsxll666/AntiCheatToggle) — 参考其 MessageTransfer 识别及标准服务接口启停思路；本项目独立实现，未分发该项目源码或二进制。未采纳其通用安全软件目标、模糊进程强杀和无备份时猜测恢复值的行为。
 - [Microsoft：Stopping a Service](https://learn.microsoft.com/en-us/windows/win32/services/stopping-a-service) — 依赖服务可能使正常停止请求失败。
 - [Microsoft：ChangeServiceConfigW](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-changeserviceconfigw) — 启动类型与服务配置接口。
 - [完美竞技平台：CPU 虚拟化相关功能](https://pvp.wanmei.com/csgo/question/detail?id=29&page=1) — 官方说明反作弊使用 CPU 虚拟化相关技术，并非所有环境都存在冲突。
